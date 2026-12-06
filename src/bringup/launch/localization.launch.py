@@ -83,7 +83,7 @@ def launch_setup(context: LaunchContext, *args: Any, **kwargs: Any) -> list[Laun
             return [ekf_local_node, map_odom_publisher_node, lat_lon_converter_node]
         case "self_drive":
             return [ekf_local_node, identity_map_odom_node]
-        case "nav_test":
+        case "odom_only":
             return [enc_odom_node, identity_map_odom_node]
         case _:
             assert_never(mode)

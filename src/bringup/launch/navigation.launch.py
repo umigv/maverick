@@ -113,7 +113,7 @@ def launch_setup(context: LaunchContext, *args: Any, **kwargs: Any) -> list[Laun
                 recovery_behavior_node,
                 shutdown_on_completion,
             ]
-        case "self_drive" | "nav_test":
+        case "self_drive" | "odom_only":
             return [
                 occupancy_grid_transform_node,
                 path_planning_node,

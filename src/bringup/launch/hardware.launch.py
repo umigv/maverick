@@ -29,7 +29,7 @@ def launch_setup(context: LaunchContext, *args: Any, **kwargs: Any) -> list[Laun
             vectornav_params = [*base_params, {"datum": [datum["latitude"], datum["longitude"], datum["altitude"]]}]
         case "self_drive":
             vectornav_params = [*base_params, {"require_attitude": False}]
-        case "nav_test":
+        case "odom_only":
             pass
         case _:
             assert_never(mode)
