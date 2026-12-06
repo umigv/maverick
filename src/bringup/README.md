@@ -6,9 +6,15 @@ This README documents what crosses launch-file boundaries: the stack-wide topic 
 
 ## Configurations
 
-### Mode
+### Modes
 
-There are three modes: `autonav`, `self_drive` and `odom_only`. They should be passed in with the `mode` flag. See the per-launch-file sections for what each mode changes.
+- `autonav`: full autonav
+- `self_drive`: full self-drive
+- `odom_only`: wheel odometry + path planning and tracking. used for testing navigation algos in isolation.
+
+These should be passed in with the `mode` flag.
+
+The full node lists for each configuration can be found in the documentation for each launch file below.
 
 ### Course
 
