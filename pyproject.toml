@@ -1,7 +1,7 @@
 [tool.pixi.workspace]
 name = "maverick"
 channels = ["https://prefix.dev/robostack-lyrical", "https://prefix.dev/conda-forge"]
-platforms = ["linux-64", "linux-aarch64", "osx-arm64"]
+platforms = ["linux-64", "linux-aarch64", { platform = "osx-arm64", macos = "14.0" }]
 
 [tool.pixi.feature.ros.dependencies]
 # Build toolchain
@@ -45,6 +45,9 @@ ros-lyrical-xacro = "*"
 torchvision = "*"
 types-pyyaml = "*"
 ultralytics = "*"
+
+[tool.pixi.feature.ros.target.osx-arm64.dependencies]
+qt6-main = ">=6.12"
 
 [tool.pixi.feature.ros.pypi-dependencies]
 odrive = "*"
