@@ -1,6 +1,6 @@
-from typing import Any, assert_never, cast
+from typing import Any, cast
 
-from bringup.launch_utils import MODES, Mode, gps_file_path, load_frames
+from bringup.launch_utils import MODES, Mode, gps_file_path, load_frames, load_gps_file
 from launch import LaunchContext, LaunchDescription, LaunchDescriptionEntity
 from launch.actions import DeclareLaunchArgument, EmitEvent, OpaqueFunction, RegisterEventHandler
 from launch.event_handlers import OnProcessExit
@@ -13,9 +13,20 @@ def launch_setup(context: LaunchContext, *args: Any, **kwargs: Any) -> list[Laun
     frames = load_frames()
     mode: Mode = cast(Mode, LaunchConfiguration("mode").perform(context))
     course = LaunchConfiguration("course").perform(context)
+    is_semi_simulation = LaunchConfiguration("semi_simulation").perform(context) == "true"
+    launch_autonav_behavior_nodes = mode == "autonav" or (mode == "odom_only" and is_semi_simulation)
 
-    mission_frame = frames["odom_frame"] if mode == "nav_test" else frames["map_frame"]
-    mission_odom_topic = "odom/local" if mode == "nav_test" else "odom/global"
+    # we don't have GPS for this configuration so reject courses with gps waypoints
+    if mode == "odom_only" and is_semi_simulation:
+        waypoints = load_gps_file(course)["waypoints"]
+        if any("latitude" in waypoint for waypoint in waypoints):
+            raise RuntimeError(
+                f"course '{course}' has latitude/longitude waypoints, but mode:=odom_only semi_simulation:=true "
+                "doesn't have the ability to interpret those. Please use a course with x/y waypoints instead."
+            )
+
+    mission_frame = frames["map_frame"] if mode == "autonav" else frames["odom_frame"]
+    mission_odom_topic = "odom/global" if mode == "autonav" else "odom/local"
 
     occupancy_grid_transform_node = Node(
         package="occupancy_grid_transform",
@@ -104,27 +115,20 @@ def launch_setup(context: LaunchContext, *args: Any, **kwargs: Any) -> list[Laun
         )
     )
 
-    match mode:
-        case "autonav" | "nav_test":
-            return [
-                occupancy_grid_transform_node,
-                path_planning_node,
-                path_smoothing_node,
-                path_tracking_node,
-                autonav_mission_control_node,
-                autonav_goal_selection_node,
-                recovery_behavior_node,
-                shutdown_on_completion,
-            ]
-        case "self_drive":
-            return [
-                occupancy_grid_transform_node,
-                path_planning_node,
-                path_smoothing_node,
-                path_tracking_node,
-            ]
-        case _:
-            assert_never(mode)
+    base_nodes: list[LaunchDescriptionEntity] = [
+        occupancy_grid_transform_node,
+        path_planning_node,
+        path_smoothing_node,
+        path_tracking_node,
+    ]
+    autonav_behavior_nodes: list[LaunchDescriptionEntity] = [
+        autonav_mission_control_node,
+        autonav_goal_selection_node,
+        recovery_behavior_node,
+        shutdown_on_completion,
+    ]
+
+    return base_nodes + autonav_behavior_nodes if launch_autonav_behavior_nodes else base_nodes
 
 
 def generate_launch_description() -> LaunchDescription:
@@ -132,6 +136,7 @@ def generate_launch_description() -> LaunchDescription:
         [
             DeclareLaunchArgument("mode", choices=cast(list[str], MODES)),
             DeclareLaunchArgument("course", default_value="default"),
+            DeclareLaunchArgument("semi_simulation", default_value="false", choices=["true", "false"]),
             OpaqueFunction(function=launch_setup),
         ]
     )

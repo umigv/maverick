@@ -1,12 +1,22 @@
-from typing import cast
+from typing import Any, cast
 
 from bringup.launch_utils import MODES
-from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription
+from launch import LaunchContext, LaunchDescription, LaunchDescriptionEntity
+from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, OpaqueFunction
 from launch.conditions import IfCondition, UnlessCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration, PathJoinSubstitution
 from launch_ros.substitutions import FindPackageShare
+
+
+def reject_conflicting_simulation_flags(
+    context: LaunchContext, *args: Any, **kwargs: Any
+) -> list[LaunchDescriptionEntity]:
+    is_simulation = LaunchConfiguration("simulation").perform(context) == "true"
+    is_semi_simulation = LaunchConfiguration("semi_simulation").perform(context) == "true"
+    if is_simulation and is_semi_simulation:
+        raise RuntimeError("simulation:=true and semi_simulation:=true cannot be used together")
+    return []
 
 
 def generate_launch_description() -> LaunchDescription:
@@ -18,6 +28,7 @@ def generate_launch_description() -> LaunchDescription:
             DeclareLaunchArgument("simulation", default_value="false", choices=["true", "false"]),
             DeclareLaunchArgument("semi_simulation", default_value="false", choices=["true", "false"]),
             DeclareLaunchArgument("course", default_value="default"),
+            OpaqueFunction(function=reject_conflicting_simulation_flags),
             IncludeLaunchDescription(
                 PythonLaunchDescriptionSource(PathJoinSubstitution([bringup_share, "launch", "core.launch.py"])),
             ),
@@ -29,21 +40,19 @@ def generate_launch_description() -> LaunchDescription:
                     ("course", LaunchConfiguration("course")),
                 ],
             ),
-            # semi_simulation := true
-            IncludeLaunchDescription(
-                PythonLaunchDescriptionSource(PathJoinSubstitution([bringup_share, "launch", "simulation.launch.py"])),
-                condition=IfCondition(LaunchConfiguration("semi_simulation")),
-                launch_arguments=[
-                    ("is_semi_simulation", LaunchConfiguration("semi_simulation")),
-                    ("course", LaunchConfiguration("course")),
-                ],
-            ),
-            # simulation := true
             IncludeLaunchDescription(
                 PythonLaunchDescriptionSource(PathJoinSubstitution([bringup_share, "launch", "simulation.launch.py"])),
                 condition=IfCondition(LaunchConfiguration("simulation")),
                 launch_arguments=[
-                    ("is_semi_simulation", LaunchConfiguration("semi_simulation")),
+                    ("course", LaunchConfiguration("course")),
+                ],
+            ),
+            IncludeLaunchDescription(
+                PythonLaunchDescriptionSource(
+                    PathJoinSubstitution([bringup_share, "launch", "semi_simulation.launch.py"])
+                ),
+                condition=IfCondition(LaunchConfiguration("semi_simulation")),
+                launch_arguments=[
                     ("course", LaunchConfiguration("course")),
                 ],
             ),
