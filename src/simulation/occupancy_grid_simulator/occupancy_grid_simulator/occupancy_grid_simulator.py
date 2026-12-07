@@ -5,9 +5,11 @@ import numpy as np
 import utils.config
 import utils.lifecycle
 import utils.qos
-from nav_msgs.msg import MapMetaData, OccupancyGrid, Odometry
+from nav_msgs.msg import MapMetaData, OccupancyGrid
 from rclpy.node import Node
+from rclpy.time import Time
 from std_msgs.msg import Header
+from tf2_ros import Buffer, TransformException, TransformListener
 from utils.geometry import Point2d, Pose2d, Rotation2d
 
 from .occupancy_grid_simulator_config import OccupancyGridSimulatorConfig
@@ -23,7 +25,8 @@ class OccupancyGridSimulator(Node):
         super().__init__("occupancy_grid_simulator")
         self.config: OccupancyGridSimulatorConfig = utils.config.load(self, OccupancyGridSimulatorConfig)
 
-        self.create_subscription(Odometry, "odom", self.odom_callback, 10)
+        self.tf_buffer = Buffer()
+        self.tf_listener = TransformListener(self.tf_buffer, self)
 
         self.occupancy_grid_publisher = self.create_publisher(OccupancyGrid, "occupancy_grid", 10)
         self.ground_truth_publisher = self.create_publisher(
@@ -32,25 +35,33 @@ class OccupancyGridSimulator(Node):
             qos_profile=utils.qos.LATCHED,
         )
 
-        self.robot_pose: Pose2d | None = None
-
         self.load_obstacles_and_configure_grid()
         self.publish_ground_truth_map()
         self.create_timer(self.config.publish_period_s, self.publish_occupancy_grid)
 
-    def odom_callback(self, msg: Odometry) -> None:
-        if msg.header.frame_id != self.config.map_frame_id:
-            self.get_logger().warning(
-                f"Dropping odometry: frame '{msg.header.frame_id}' != '{self.config.map_frame_id}'"
-            )
-            return
-        if msg.child_frame_id != self.config.ground_truth_base_frame_id:
-            self.get_logger().warning(
-                f"Dropping odometry: child_frame_id '{msg.child_frame_id}' != '{self.config.ground_truth_base_frame_id}'"
-            )
-            return
+    def lookup_robot_pose_in_map_frame(self) -> Pose2d | None:
+        """Return the robot's current pose in map_frame_id, or None if the transform map->ground_truth_base_frame hasn't been published yet.
 
-        self.robot_pose = Pose2d.from_ros(msg.pose.pose)
+        We want to know where the obstacles near the robot are, so we need to put the obstacles and the robot in the
+        same frame. The obstacles are stored naturally in the map frame, so we transform the robot position into the map
+        frame.
+
+        We use a transform from base_link here instead of subscribing to odom because odom is not necessarily in the
+        map frame. We could transform an odom topic message, but that still requires a transform, and introduces a lag
+        between the TF and the message, which could be problematic.
+        """
+        try:
+            transform = self.tf_buffer.lookup_transform(
+                self.config.map_frame_id, self.config.ground_truth_base_frame_id, Time()
+            ).transform
+        except TransformException as exception:
+            self.get_logger().warning(f"Robot pose unavailable from TF: {exception}", throttle_duration_sec=5.0)
+            return None
+
+        return Pose2d(
+            Point2d(x=transform.translation.x, y=transform.translation.y),
+            Rotation2d.from_ros(transform.rotation),
+        )
 
     def load_obstacles_and_configure_grid(self) -> None:
         try:
@@ -103,10 +114,11 @@ class OccupancyGridSimulator(Node):
         )
 
     def publish_occupancy_grid(self) -> None:
-        if self.robot_pose is None:
+        robot_pose = self.lookup_robot_pose_in_map_frame()
+        if robot_pose is None:
             return
 
-        grid, lane_line_mask = self.build_cell_maps(self.robot_pose)
+        grid, lane_line_mask = self.build_cell_maps(robot_pose)
         self.apply_raycasting(grid)
         grid[lane_line_mask] = self.OCCUPIED
         self.apply_robot_blind_spot(grid)

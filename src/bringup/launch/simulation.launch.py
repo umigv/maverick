@@ -47,7 +47,6 @@ def launch_setup(context: LaunchContext, *args: Any, **kwargs: Any) -> list[Laun
             {"ground_truth_base_frame_id": frames["ground_truth_base_frame"]},
         ],
         remappings=[
-            ("odom", "odom/ground_truth"),
             ("occupancy_grid", "occupancy_grid/raw"),
         ],
     )
