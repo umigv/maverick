@@ -40,7 +40,16 @@ class OccupancyGridSimulator(Node):
         self.create_timer(self.config.publish_period_s, self.publish_occupancy_grid)
 
     def lookup_robot_pose_in_map_frame(self) -> Pose2d | None:
-        """Return the robot's current pose in map_frame_id, or None if the transform hasn't been published yet."""
+        """Return the robot's current pose in map_frame_id, or None if the transform map->ground_truth_base_frame hasn't been published yet.
+
+        We want to know where the obstacles near the robot are, so we need to put the obstacles and the robot in the
+        same frame. The obstacles are stored naturally in the map frame, so we transform the robot position into the map
+        frame.
+
+        We use a transform from base_link here instead of subscribing to odom because odom is not necessarily in the
+        map frame. We could transform an odom topic message, but that still requires a transform, and introduces a lag
+        between the TF and the message, which could be problematic.
+        """
         try:
             transform = self.tf_buffer.lookup_transform(
                 self.config.map_frame_id, self.config.ground_truth_base_frame_id, Time()
