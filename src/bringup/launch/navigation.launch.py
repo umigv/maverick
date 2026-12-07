@@ -13,15 +13,15 @@ def launch_setup(context: LaunchContext, *args: Any, **kwargs: Any) -> list[Laun
     frames = load_frames()
     mode: Mode = cast(Mode, LaunchConfiguration("mode").perform(context))
     course = LaunchConfiguration("course").perform(context)
-    is_semi_simulation = LaunchConfiguration("semi_simulation").perform(context) == "true"
-    launch_autonav_behavior_nodes = mode == "autonav" or (mode == "odom_only" and is_semi_simulation)
+    use_virtual_obstacles = LaunchConfiguration("virtual_obstacles").perform(context) == "true"
+    launch_autonav_behavior_nodes = mode == "autonav" or (mode == "odom_only" and use_virtual_obstacles)
 
     # we don't have GPS for this configuration so reject courses with gps waypoints
-    if mode == "odom_only" and is_semi_simulation:
+    if mode == "odom_only" and use_virtual_obstacles:
         waypoints = load_gps_file(course)["waypoints"]
         if any("latitude" in waypoint for waypoint in waypoints):
             raise RuntimeError(
-                f"course '{course}' has latitude/longitude waypoints, but mode:=odom_only semi_simulation:=true "
+                f"course '{course}' has latitude/longitude waypoints, but mode:=odom_only virtual_obstacles:=true "
                 "doesn't have the ability to interpret those. Please use a course with x/y waypoints instead."
             )
 
@@ -136,7 +136,7 @@ def generate_launch_description() -> LaunchDescription:
         [
             DeclareLaunchArgument("mode", choices=cast(list[str], MODES)),
             DeclareLaunchArgument("course", default_value="default"),
-            DeclareLaunchArgument("semi_simulation", default_value="false", choices=["true", "false"]),
+            DeclareLaunchArgument("virtual_obstacles", default_value="false", choices=["true", "false"]),
             OpaqueFunction(function=launch_setup),
         ]
     )

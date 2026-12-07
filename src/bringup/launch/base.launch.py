@@ -13,9 +13,9 @@ def reject_conflicting_simulation_flags(
     context: LaunchContext, *args: Any, **kwargs: Any
 ) -> list[LaunchDescriptionEntity]:
     is_simulation = LaunchConfiguration("simulation").perform(context) == "true"
-    is_semi_simulation = LaunchConfiguration("semi_simulation").perform(context) == "true"
-    if is_simulation and is_semi_simulation:
-        raise RuntimeError("simulation:=true and semi_simulation:=true cannot be used together")
+    use_virtual_obstacles = LaunchConfiguration("virtual_obstacles").perform(context) == "true"
+    if is_simulation and use_virtual_obstacles:
+        raise RuntimeError("simulation:=true and virtual_obstacles:=true cannot be used together")
     return []
 
 
@@ -26,7 +26,7 @@ def generate_launch_description() -> LaunchDescription:
         [
             DeclareLaunchArgument("mode", choices=cast(list[str], MODES)),
             DeclareLaunchArgument("simulation", default_value="false", choices=["true", "false"]),
-            DeclareLaunchArgument("semi_simulation", default_value="false", choices=["true", "false"]),
+            DeclareLaunchArgument("virtual_obstacles", default_value="false", choices=["true", "false"]),
             DeclareLaunchArgument("course", default_value="default"),
             OpaqueFunction(function=reject_conflicting_simulation_flags),
             IncludeLaunchDescription(
@@ -49,9 +49,9 @@ def generate_launch_description() -> LaunchDescription:
             ),
             IncludeLaunchDescription(
                 PythonLaunchDescriptionSource(
-                    PathJoinSubstitution([bringup_share, "launch", "semi_simulation.launch.py"])
+                    PathJoinSubstitution([bringup_share, "launch", "virtual_obstacles.launch.py"])
                 ),
-                condition=IfCondition(LaunchConfiguration("semi_simulation")),
+                condition=IfCondition(LaunchConfiguration("virtual_obstacles")),
                 launch_arguments=[
                     ("course", LaunchConfiguration("course")),
                 ],
