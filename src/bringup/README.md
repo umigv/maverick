@@ -8,7 +8,7 @@ This README documents what crosses launch-file boundaries: the stack-wide topic 
 
 ### Mode
 
-There are three modes: `autonav`, `self_drive` and `nav_test`. They should be passed in with the `mode` flag. See the per-launch-file sections for what each mode changes.
+There are three modes: `autonav`, `self_drive` and `odom_only`. They should be passed in with the `mode` flag. See the per-launch-file sections for what each mode changes.
 
 ### Course
 
@@ -27,11 +27,11 @@ TF frame names are centralized in `config/frames.yaml` and injected into every n
 
 The diagram shows what crosses launch-file boundaries; the Topics table below it is the full node-level wiring, including topics internal to a launch file (per-node debug topics live in the package READMEs). Status-only consumers (led_driver's LED inputs, Foxglove) are omitted from the diagram. Topic names are the stack-wide (remapped) names. `a / b` means either fills that role depending on configuration (hardware vs simulation, or mode).
 
-A topic is live in a mode exactly when its producer node runs in that mode - see each launch file's node table below for the node \<-> mode mapping. The one exception is `goal`, which switches producer: autonav_goal_selection in `autonav`, CV / the user in `self_drive` and `nav_test`.
+A topic is live in a mode exactly when its producer node runs in that mode - see each launch file's node table below for the node \<-> mode mapping. The one exception is `goal`, which switches producer: autonav_goal_selection in `autonav`, CV / the user in `self_drive` and `odom_only`.
 
 ```mermaid
 flowchart LR
-    user([User]) --> |"goal (nav_test)"| navigation
+    user([User]) --> |"goal (odom_only)"| navigation
     cv([CV]) --> |"occupancy_grid/raw<br/>goal (self_drive)"| navigation
     teleop[teleop] -->  |"teleop_cmd_vel"| core[core]
     navigation[navigation] --> |"nav_cmd_vel<br/>recovery_cmd_vel"| core
@@ -161,12 +161,12 @@ ros2 launch bringup hardware.launch.py mode:=<mode> [course:=<course>]
 
 ### Nodes per mode
 
-| Node                                                       | `autonav`                              | `self_drive`                     | `nav_test` |
-| ---------------------------------------------------------- | -------------------------------------- | -------------------------------- | ---------- |
-| [estop_driver](../hardware/estop_driver/README.md)         | Y                                      | Y                                | Y          |
-| [led_driver](../hardware/led_driver/README.md)             | Y                                      | Y                                | Y          |
-| [odrive_driver](../hardware/odrive_driver/README.md)       | Y                                      | Y                                | Y          |
-| [vectornav_driver](../hardware/vectornav_driver/README.md) | Y with `datum` (enables `odom/global`) | Y with `require_attitude: false` | -          |
+| Node                                                       | `autonav`                              | `self_drive`                     | `odom_only` |
+| ---------------------------------------------------------- | -------------------------------------- | -------------------------------- | ----------- |
+| [estop_driver](../hardware/estop_driver/README.md)         | Y                                      | Y                                | Y           |
+| [led_driver](../hardware/led_driver/README.md)             | Y                                      | Y                                | Y           |
+| [odrive_driver](../hardware/odrive_driver/README.md)       | Y                                      | Y                                | Y           |
+| [vectornav_driver](../hardware/vectornav_driver/README.md) | Y with `datum` (enables `odom/global`) | Y with `require_attitude: false` | -           |
 
 ______________________________________________________________________
 
@@ -204,13 +204,13 @@ ros2 launch bringup localization.launch.py mode:=<mode> [course:=<course>]
 
 ### Nodes per mode
 
-| Node                                                               | Modes                    |
-| ------------------------------------------------------------------ | ------------------------ |
-| ekf_local                                                          | `autonav`, `self_drive`  |
-| [enc_odom_publisher](../localization/enc_odom_publisher/README.md) | `nav_test`               |
-| [map_odom_publisher](../localization/map_odom_publisher/README.md) | `autonav`                |
-| static identity transform (`map` -> `odom`)                        | `self_drive`, `nav_test` |
-| [lat_lon_converter](../localization/lat_lon_converter/README.md)   | `autonav`                |
+| Node                                                               | Modes                     |
+| ------------------------------------------------------------------ | ------------------------- |
+| ekf_local                                                          | `autonav`, `self_drive`   |
+| [enc_odom_publisher](../localization/enc_odom_publisher/README.md) | `odom_only`               |
+| [map_odom_publisher](../localization/map_odom_publisher/README.md) | `autonav`                 |
+| static identity transform (`map` -> `odom`)                        | `self_drive`, `odom_only` |
+| [lat_lon_converter](../localization/lat_lon_converter/README.md)   | `autonav`                 |
 
 `ekf_local` (`robot_localization/ekf_node`) fuses encoder vx/vy from `enc_vel/raw` with IMU yaw rate from `imu/raw`; config in `config/localization/ekf.yaml`.
 

@@ -5,7 +5,7 @@ from typing import Literal, cast, get_args
 import yaml
 from ament_index_python.packages import get_package_share_directory
 
-Mode = Literal["autonav", "self_drive", "nav_test"]
+Mode = Literal["autonav", "self_drive", "odom_only"]
 MODES: list[Mode] = list(get_args(Mode))
 
 
